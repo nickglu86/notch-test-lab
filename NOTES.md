@@ -1,20 +1,5 @@
 # Submission Notes
 
-## Tooling — Claude Code agents & skills
-
-This repo ships a small `.claude/` kit (committed alongside the source) that drove the workflow:
-
-- **`.claude/agents/frontend-tester.md`** — a Vitest + RTL test-writing subagent. Specialized for list/data-fetching components with loading/error/empty/populated coverage. Designed to run **in parallel** with main implementation. The two bonus test files were written hands-on rather than via this agent (the test surface was small enough that the dispatch overhead would have outweighed the leverage), but the agent is included so the workflow is reproducible on a larger test surface.
-- **`.claude/agents/frontend-reviewer.md`** — a read-only senior-frontend reviewer subagent that audits accessibility, error handling, type safety, component design, and naming. Returns severity-graded findings (Must/Should/Consider). **Used during Phase 4** to do a fresh-context audit of the submission; its Must-Fix findings on `policies.tsx` (no AbortController, no retry, missing `role="alert"`) were addressed in the final polish commit.
-- **`.claude/skills/scaffold-component/SKILL.md`** — a slash-skill (`/scaffold-component <Name>`) that scaffolds a new typed component + colocated types + test stub. Not invoked during this submission (the assignment's existing scaffold was extended rather than greenfield), but included for completeness.
-
-**Built-in Claude Code agents/skills also used:**
-- The built-in **`Plan`** agent was used immediately after the stack was identified to design the implementation plan, identify the four bug candidates, and produce the time-budgeted phase plan that drove the rest of the session.
-
-The CLAUDE.md at the repo root was also authored ahead of time as a reusable engineering-standards file (TypeScript strict, separation of concerns, async UX bar, accessibility), and edited at session start to populate the project-specific section once the stack was known.
-
----
-
 ## What I built
 
 ### Feature 1 — Browse & Run Tests (inline)
@@ -27,13 +12,6 @@ The CLAUDE.md at the repo root was also authored ahead of time as a reusable eng
 - **Inline result row** spans the table and shows either `agentResponse` (after success) or the per-row error message. One row, two states — keeps markup simple.
 - **No Cancel button** — the mock API can't cancel server-side, so a Cancel UI would lie. Aborting on unmount is the honest behavior.
 - A11y: `role="status"` on loading, `role="alert"` on errors, `aria-label` on Run buttons describing which test.
-
-### Bonus — Tests for one component + one hook
-
-- **`src/hooks/use-policy.test.ts`** — three tests covering the loading→success path, the `ApiError` failure path (asserts the error message is surfaced), and the no-fetch case when `id` is undefined. Mocks `getPolicy` via `vi.mock` so the hook is exercised against a real `setState` lifecycle without hitting the network.
-- **`src/components/policy-card.test.tsx`** — four tests covering name/description/status rendering, one badge per category, draft status, and the empty-categories edge case.
-- **Vitest setup** — added `vitest.config.ts` (separate from `vite.config.ts` to keep dev concerns clean), `vitest.setup.ts` registering `@testing-library/jest-dom` matchers and an explicit `afterEach(cleanup)` because we use named imports rather than `globals: true`.
-- All 7 tests pass; run with `npm run test` (or `npm run test:watch`).
 
 ### Feature 2 — Create Test Case form
 
@@ -77,6 +55,13 @@ The CLAUDE.md at the repo root was also authored ahead of time as a reusable eng
 - **Fix:** `text-amber-100` → `text-amber-800`. One character.
 - **Note:** The brief said there are 4 bugs and I claimed those 4 above; this fifth was caught on a final visual pass while verifying the run-test flow. Including the fix because shipping invisible status badges felt worse than going one over the count.
 
+## Bonus — Tests for one component + one hook
+
+- **`src/hooks/use-policy.test.ts`** — three tests covering the loading→success path, the `ApiError` failure path (asserts the error message is surfaced), and the no-fetch case when `id` is undefined. Mocks `getPolicy` via `vi.mock` so the hook is exercised against a real `setState` lifecycle without hitting the network.
+- **`src/components/policy-card.test.tsx`** — four tests covering name/description/status rendering, one badge per category, draft status, and the empty-categories edge case.
+- **Vitest setup** — added `vitest.config.ts` (separate from `vite.config.ts` to keep dev concerns clean), `vitest.setup.ts` registering `@testing-library/jest-dom` matchers and an explicit `afterEach(cleanup)` because we use named imports rather than `globals: true`.
+- All 7 tests pass; run with `npm run test` (or `npm run test:watch`).
+
 ## What I'd improve with more time
 
 - **Centralize fetch lifecycle in a `useFetch` hook** — every list fetch (`getPolicies`, `getTestCases`, `getPolicy`) now has an `AbortController`, but each effect re-implements the same loading/error/abort dance. A small `useFetch(fn, deps)` hook would remove ~30 lines and prevent regressions.
@@ -90,3 +75,16 @@ The CLAUDE.md at the repo root was also authored ahead of time as a reusable eng
 - **More tests** — bonus shipped tests for `usePolicy` and `<PolicyCard>`. Next targets: a `<NewTestPage>` form-validation suite and an integration test for the run-a-test flow on the policy-tests page (would extract a `<TestRow>` first to make it cleanly testable).
 - **Runtime validation at the API boundary** — `normalizeTestCase` currently casts `status` to `TestStatus` after uppercasing. A real server could return a status outside the union; would replace the cast with an explicit guard that defaults to `PENDING` and logs the unknown value.
 - **Sort-cycle duplication** in `policies.tsx` — the cycle logic exists twice (keyboard shortcut + button click). Would extract to a single `cycleSortOrder()` helper.
+
+## Tooling — Claude Code agents & skills
+
+This repo ships a small `.claude/` kit (committed alongside the source) that drove the workflow:
+
+- **`.claude/agents/frontend-tester.md`** — a Vitest + RTL test-writing subagent. Specialized for list/data-fetching components with loading/error/empty/populated coverage. Designed to run **in parallel** with main implementation. The two bonus test files were written hands-on rather than via this agent (the test surface was small enough that the dispatch overhead would have outweighed the leverage), but the agent is included so the workflow is reproducible on a larger test surface.
+- **`.claude/agents/frontend-reviewer.md`** — a read-only senior-frontend reviewer subagent that audits accessibility, error handling, type safety, component design, and naming. Returns severity-graded findings (Must/Should/Consider). **Used during the polish phase** to do a fresh-context audit of the submission; its Must-Fix findings on `policies.tsx` (no AbortController, no retry, missing `role="alert"`) were addressed in the polish commit.
+- **`.claude/skills/scaffold-component/SKILL.md`** — a slash-skill (`/scaffold-component <Name>`) that scaffolds a new typed component + colocated types + test stub. Not invoked during this submission (the assignment's existing scaffold was extended rather than greenfield), but included for completeness.
+
+**Built-in Claude Code agents/skills also used:**
+- The built-in **`Plan`** agent was used immediately after the stack was identified to design the implementation plan, identify the four bug candidates, and produce the time-budgeted phase plan that drove the rest of the session.
+
+The CLAUDE.md at the repo root was also authored ahead of time as a reusable engineering-standards file (TypeScript strict, separation of concerns, async UX bar, accessibility), and edited at session start to populate the project-specific section once the stack was known.
