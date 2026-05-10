@@ -4,7 +4,7 @@
 
 This repo ships a small `.claude/` kit (committed alongside the source) that drove the workflow:
 
-- **`.claude/agents/frontend-tester.md`** — a Vitest + RTL test-writing subagent. Specialized for list/data-fetching components with loading/error/empty/populated coverage. Designed to run **in parallel** with main implementation. Was not invoked during this submission (no tests were authored under the time budget) but is included so the workflow is reproducible.
+- **`.claude/agents/frontend-tester.md`** — a Vitest + RTL test-writing subagent. Specialized for list/data-fetching components with loading/error/empty/populated coverage. Designed to run **in parallel** with main implementation. The two bonus test files were written hands-on rather than via this agent (the test surface was small enough that the dispatch overhead would have outweighed the leverage), but the agent is included so the workflow is reproducible on a larger test surface.
 - **`.claude/agents/frontend-reviewer.md`** — a read-only senior-frontend reviewer subagent that audits accessibility, error handling, type safety, component design, and naming. Returns severity-graded findings (Must/Should/Consider). **Used during Phase 4** to do a fresh-context audit of the submission; its Must-Fix findings on `policies.tsx` (no AbortController, no retry, missing `role="alert"`) were addressed in the final polish commit.
 - **`.claude/skills/scaffold-component/SKILL.md`** — a slash-skill (`/scaffold-component <Name>`) that scaffolds a new typed component + colocated types + test stub. Not invoked during this submission (the assignment's existing scaffold was extended rather than greenfield), but included for completeness.
 
@@ -27,6 +27,13 @@ The CLAUDE.md at the repo root was also authored ahead of time as a reusable eng
 - **Inline result row** spans the table and shows either `agentResponse` (after success) or the per-row error message. One row, two states — keeps markup simple.
 - **No Cancel button** — the mock API can't cancel server-side, so a Cancel UI would lie. Aborting on unmount is the honest behavior.
 - A11y: `role="status"` on loading, `role="alert"` on errors, `aria-label` on Run buttons describing which test.
+
+### Bonus — Tests for one component + one hook
+
+- **`src/hooks/use-policy.test.ts`** — three tests covering the loading→success path, the `ApiError` failure path (asserts the error message is surfaced), and the no-fetch case when `id` is undefined. Mocks `getPolicy` via `vi.mock` so the hook is exercised against a real `setState` lifecycle without hitting the network.
+- **`src/components/policy-card.test.tsx`** — four tests covering name/description/status rendering, one badge per category, draft status, and the empty-categories edge case.
+- **Vitest setup** — added `vitest.config.ts` (separate from `vite.config.ts` to keep dev concerns clean), `vitest.setup.ts` registering `@testing-library/jest-dom` matchers and an explicit `afterEach(cleanup)` because we use named imports rather than `globals: true`.
+- All 7 tests pass; run with `npm run test` (or `npm run test:watch`).
 
 ### Feature 2 — Create Test Case form
 
@@ -74,6 +81,6 @@ The CLAUDE.md at the repo root was also authored ahead of time as a reusable eng
 - **Persist form state across browser close** — would lift to `sessionStorage` keyed by policy id; restore on mount, clear on submit.
 - **Error boundary** at the route level so a render crash in one policy doesn't blank the whole app. Pair with a "report this" surface.
 - **Scaling the runner to 100+ concurrent runs** — today the `Map` of controllers grows unbounded; would add a pool/queue, surface progress, and switch to SSE or WebSocket for status pushes instead of one fetch per run.
-- **Tests** — `usePolicy`, `useTestRun` extraction, and `<NewTestPage>` form validation are all clean test targets. Vitest + RTL + jsdom are wired but no specs were authored under the time budget.
+- **More tests** — bonus shipped tests for `usePolicy` and `<PolicyCard>`. Next targets: a `<NewTestPage>` form-validation suite and an integration test for the run-a-test flow on the policy-tests page (would extract a `<TestRow>` first to make it cleanly testable).
 - **Runtime validation at the API boundary** — `normalizeTestCase` currently casts `status` to `TestStatus` after uppercasing. A real server could return a status outside the union; would replace the cast with an explicit guard that defaults to `PENDING` and logs the unknown value.
 - **Sort-cycle duplication** in `policies.tsx` — the cycle logic exists twice (keyboard shortcut + button click). Would extract to a single `cycleSortOrder()` helper.
