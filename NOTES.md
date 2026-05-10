@@ -70,6 +70,13 @@ The CLAUDE.md at the repo root was also authored ahead of time as a reusable eng
 - **Symptom:** Subtle — sorting was mutating the policies array in state directly. Same array reference after the sort, so React's reference equality could skip re-renders in some flows; also a general violation of "treat state as immutable."
 - **Fix:** `[...policies].sort(...)` — sort a copy.
 
+### Bonus finding: invisible "warning" badge text
+- **File:** `src/components/ui/badge.tsx`
+- **Symptom:** The `warning` badge variant rendered with both `bg-amber-100` and `text-amber-100` — same color for foreground and background, so the text was invisible. Affected the **`draft`** policy status badge on the policies list AND the **`RUNNING`** test-status badge mid-run.
+- **Root cause:** Looks like a copy-paste from the `success` variant where the foreground class wasn't updated. The `success` variant on the line above correctly uses `text-emerald-800`.
+- **Fix:** `text-amber-100` → `text-amber-800`. One character.
+- **Note:** The brief said there are 4 bugs and I claimed those 4 above; this fifth was caught on a final visual pass while verifying the run-test flow. Including the fix because shipping invisible status badges felt worse than going one over the count.
+
 ## What I'd improve with more time
 
 - **`policies.tsx` and the `getTestCases` initial fetch in `policy-tests.tsx`** — still don't use `AbortController` for the listing fetches (only the run path does). Same race-on-unmount class as the `usePolicy` bug; would centralize via a `useFetch` hook.
