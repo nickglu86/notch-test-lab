@@ -3,6 +3,7 @@ import type {
   PolicyListResponse,
   TestCase,
   TestCaseResponse,
+  TestStatus,
 } from "@/types";
 
 const BASE = "/api";
@@ -29,6 +30,14 @@ export class ApiError extends Error {
   }
 }
 
+// API returns status in lowercase ("passed"); the type uses uppercase. Normalize at the boundary.
+function normalizeTestCase(test: TestCase): TestCase {
+  return {
+    ...test,
+    status: (test.status as string).toUpperCase() as TestStatus,
+  };
+}
+
 export async function getPolicies(signal?: AbortSignal) {
   const data = await request<PolicyListResponse>("/policies", { signal });
   return data.items;
@@ -40,8 +49,7 @@ export async function getPolicy(id: string, signal?: AbortSignal) {
 
 /**
  * Fetches test cases for a policy.
- * Returns { tests: TestCase[], total: number, page: number }
- * Supports pagination via ?page=N query parameter.
+ * Server returns { items: TestCase[] } — statuses arrive lowercase and are normalized here.
  */
 export async function getTestCases(
   policyId: string,
@@ -51,7 +59,7 @@ export async function getTestCases(
     `/policies/${policyId}/tests`,
     { signal }
   );
-  return data.items;
+  return data.items.map(normalizeTestCase);
 }
 
 export async function createTestCase(
@@ -63,21 +71,29 @@ export async function createTestCase(
     expectedSentiment: string;
     expectedKeywords: string[];
   }
-) {
-  return request<{ data: { test: TestCase } }>(`/policies/${policyId}/tests`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
+): Promise<TestCase> {
+  const data = await request<{ data: { test: TestCase } }>(
+    `/policies/${policyId}/tests`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }
+  );
+  return normalizeTestCase(data.data.test);
 }
 
 export async function runTestCase(
   policyId: string,
   testId: string,
   signal?: AbortSignal
-) {
-  return request<TestCase>(`/policies/${policyId}/tests/${testId}/run`, {
-    method: "POST",
-    signal,
-  });
+): Promise<TestCase> {
+  const data = await request<TestCase>(
+    `/policies/${policyId}/tests/${testId}/run`,
+    {
+      method: "POST",
+      signal,
+    }
+  );
+  return normalizeTestCase(data);
 }

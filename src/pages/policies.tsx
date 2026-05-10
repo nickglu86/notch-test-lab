@@ -36,7 +36,7 @@ export function PoliciesPage() {
     setSortOrder(next[sortOrder]);
   });
 
-  const sorted = policies.sort((a, b) => {
+  const sorted = [...policies].sort((a, b) => {
     if (sortOrder === "name") {
       return a.name.localeCompare(b.name);
     }
