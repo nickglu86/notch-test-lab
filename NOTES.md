@@ -79,10 +79,9 @@ The CLAUDE.md at the repo root was also authored ahead of time as a reusable eng
 
 ## What I'd improve with more time
 
-- **`policies.tsx` and the `getTestCases` initial fetch in `policy-tests.tsx`** — still don't use `AbortController` for the listing fetches (only the run path does). Same race-on-unmount class as the `usePolicy` bug; would centralize via a `useFetch` hook.
+- **Centralize fetch lifecycle in a `useFetch` hook** — every list fetch (`getPolicies`, `getTestCases`, `getPolicy`) now has an `AbortController`, but each effect re-implements the same loading/error/abort dance. A small `useFetch(fn, deps)` hook would remove ~30 lines and prevent regressions.
 - **Stale closure in `useKeyboardShortcut`** — the deps array excludes the callback (with an `eslint-disable`), so `Ctrl+S` cycles only the *initial* sort value. A real bug, just outside the four I claimed.
-- **Optimistic create** on test case (one of the listed bonuses).
-- **Vitest tests** — `usePolicy` is a clean hook to test (loading → success / error / abort). `policy-tests.tsx` would be testable after extracting a `TestRow` component (today it's a single big page).
+- **Optimistic create** on test case (one of the listed bonuses, not implemented).
 - **Keyboard navigation** for the test list — arrow keys to focus rows, `Enter`/`R` to run; would also fix the closure bug above.
 - **Refactor `policy-tests.tsx`** into a `TestRow` component + `useTestRun(policyId)` hook once a second similar surface exists. Premature today (rule of two), but flagged.
 - **Persist form state across browser close** — would lift to `sessionStorage` keyed by policy id; restore on mount, clear on submit.
