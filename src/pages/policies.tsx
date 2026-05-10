@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { getPolicies } from "@/lib/api";
+import { ApiError, getPolicies } from "@/lib/api";
 import { PolicyCard } from "@/components/policy-card";
 import { Button } from "@/components/ui/button";
 import { useKeyboardShortcut } from "@/hooks/use-keyboard-shortcut";
@@ -13,18 +13,28 @@ export function PoliciesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [sortOrder, setSortOrder] = useState<SortOrder>("newest");
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    getPolicies()
+    setLoading(true);
+    setError(null);
+    const controller = new AbortController();
+
+    getPolicies(controller.signal)
       .then((data) => {
         setPolicies(data);
         setLoading(false);
       })
       .catch((err) => {
-        setError(err.message);
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        const message =
+          err instanceof ApiError ? err.message : "Failed to load policies";
+        setError(message);
         setLoading(false);
       });
-  }, []);
+
+    return () => controller.abort();
+  }, [reloadKey]);
 
   // cycle sort order with ctrl+s
   useKeyboardShortcut("ctrl+s", () => {
@@ -46,11 +56,22 @@ export function PoliciesPage() {
   });
 
   if (loading) {
-    return <div className="text-muted-foreground py-12 text-center">Loading policies...</div>;
+    return (
+      <div className="text-muted-foreground py-12 text-center" role="status">
+        Loading policies...
+      </div>
+    );
   }
 
   if (error) {
-    return <div className="text-destructive py-12 text-center">{error}</div>;
+    return (
+      <div className="py-12 text-center" role="alert">
+        <p className="text-destructive mb-4">{error}</p>
+        <Button variant="outline" onClick={() => setReloadKey((k) => k + 1)}>
+          Retry
+        </Button>
+      </div>
+    );
   }
 
   return (

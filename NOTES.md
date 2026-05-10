@@ -1,5 +1,20 @@
 # Submission Notes
 
+## Tooling — Claude Code agents & skills
+
+This repo ships a small `.claude/` kit (committed alongside the source) that drove the workflow:
+
+- **`.claude/agents/frontend-tester.md`** — a Vitest + RTL test-writing subagent. Specialized for list/data-fetching components with loading/error/empty/populated coverage. Designed to run **in parallel** with main implementation. Was not invoked during this submission (no tests were authored under the time budget) but is included so the workflow is reproducible.
+- **`.claude/agents/frontend-reviewer.md`** — a read-only senior-frontend reviewer subagent that audits accessibility, error handling, type safety, component design, and naming. Returns severity-graded findings (Must/Should/Consider). **Used during Phase 4** to do a fresh-context audit of the submission; its Must-Fix findings on `policies.tsx` (no AbortController, no retry, missing `role="alert"`) were addressed in the final polish commit.
+- **`.claude/skills/scaffold-component/SKILL.md`** — a slash-skill (`/scaffold-component <Name>`) that scaffolds a new typed component + colocated types + test stub. Not invoked during this submission (the assignment's existing scaffold was extended rather than greenfield), but included for completeness.
+
+**Built-in Claude Code agents/skills also used:**
+- The built-in **`Plan`** agent was used immediately after the stack was identified to design the implementation plan, identify the four bug candidates, and produce the time-budgeted phase plan that drove the rest of the session.
+
+The CLAUDE.md at the repo root was also authored ahead of time as a reusable engineering-standards file (TypeScript strict, separation of concerns, async UX bar, accessibility), and edited at session start to populate the project-specific section once the stack was known.
+
+---
+
 ## What I built
 
 ### Feature 1 — Browse & Run Tests (inline)
@@ -14,7 +29,14 @@
 - A11y: `role="status"` on loading, `role="alert"` on errors, `aria-label` on Run buttons describing which test.
 
 ### Feature 2 — Create Test Case form
-_(in progress)_
+
+- New form in `src/pages/new-test.tsx` with: **Name**, **Category** (native `<select>` populated from `policy.categories`), **Prompt template** (`<textarea>` with `{{variable}}` hint), **Expected sentiment** (radio group: positive/neutral/negative), **Expected keywords** (comma-separated input → array on submit).
+- **Validation** is field-level: name, category, and prompt are required; errors render inline beneath each field on submit attempt and clear as the user types.
+- **Submit lifecycle**: form disabled + spinner button while POST is in flight; on success navigates back to `/policies/:policyId/tests` (the new row appears at the bottom of the list with status `PENDING` and score "—" until the user runs it); on error displays a banner and re-enables the form so values aren't lost.
+- **Draft-policy guard**: same not-testable empty state — you can't add tests to a draft.
+- **A11y**: `<label htmlFor>` on every input, `<fieldset>` + `<legend>` for the radio group, `role="alert"` on field/server errors, required asterisk hidden from screen readers (`aria-hidden`) since requirement is conveyed via the `required` attribute and inline error.
+- **Category stored as `label`** (matches the seed data and what the test list table renders) — not the category id.
+- **Native `<select>` over a custom dropdown** — no shadcn Select primitive exists in this scaffold; building one would have eaten time, and the native control is keyboard-accessible and screen-reader friendly out of the box.
 
 ## Bugs found & fixed (4)
 
@@ -52,3 +74,6 @@ _(in progress)_
 - **Persist form state across browser close** — would lift to `sessionStorage` keyed by policy id; restore on mount, clear on submit.
 - **Error boundary** at the route level so a render crash in one policy doesn't blank the whole app. Pair with a "report this" surface.
 - **Scaling the runner to 100+ concurrent runs** — today the `Map` of controllers grows unbounded; would add a pool/queue, surface progress, and switch to SSE or WebSocket for status pushes instead of one fetch per run.
+- **Tests** — `usePolicy`, `useTestRun` extraction, and `<NewTestPage>` form validation are all clean test targets. Vitest + RTL + jsdom are wired but no specs were authored under the time budget.
+- **Runtime validation at the API boundary** — `normalizeTestCase` currently casts `status` to `TestStatus` after uppercasing. A real server could return a status outside the union; would replace the cast with an explicit guard that defaults to `PENDING` and logs the unknown value.
+- **Sort-cycle duplication** in `policies.tsx` — the cycle logic exists twice (keyboard shortcut + button click). Would extract to a single `cycleSortOrder()` helper.
